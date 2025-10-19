@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>A Grand Proposal</title>
+    <script src="https://cdn.tailwindcss.com" defer></script>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,700;1,400&family=Cinzel:wght@700&family=Inter:wght@400&display=swap" rel="stylesheet">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/animejs/3.2.1/anime.min.js" defer></script>
+    <script src="https://cdn.jsdelivr.net/npm/canvas-confetti@1.6.0/dist/confetti.browser.min.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" defer></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow-x: hidden;
+            color: #f0f0f0;
+            background: #000;
+        }
+        .font-playfair { font-family: 'Playfair Display', serif; }
+        .font-cinzel { font-family: 'Cinzel', serif; }
+
+        #three-canvas { position: fixed; top: 0; left: 0; outline: none; z-index: 1; }
+        
+        #main-container {
+            position: relative;
+            z-index: 10;
+        }
+
+        .page {
+            display: none; 
+            opacity: 0; 
+            transition: opacity 1.2s ease-in-out;
+            width: 100vw;
+            min-height: 100vh;
+        }
+        .page.active { 
+            display: block; 
+            opacity: 1; 
+        }
+
+        .page-content {
+            padding-top: 8rem; /* Adjusted for mobile */
+            padding-bottom: 8rem;
+            width: 100%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding-left: 1rem;
+            padding-right: 1rem;
+        }
+
+        @media (min-width: 768px) {
+            .page-content {
+                padding-top: 15rem; /* Restore padding for larger screens */
+            }
+        }
+
+
+        .shimmer {
+            background: linear-gradient(90deg, #fff, #ffd700, #fff);
+            background-size: 200% auto;
+            color: #fff;
+            background-clip: text;
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            animation: shimmer-animation 3s linear infinite;
+        }
+        @keyframes shimmer-animation { to { background-position: -200% center; } }
+        
+        .sonnet-container {
+            background: rgba(0, 0, 0, 0.4);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            backdrop-filter: blur(10px);
+            position: relative; 
+        }
+
+        #no-button { 
+            transition: all 0.3s ease; 
+            will-change: transform, left, top;
+        }
+        #yes-button, #ponder-button {
+            will-change: transform, opacity;
+        }
+
+        .setup-input {
+            background: transparent; border: none; border-bottom: 2px solid rgba(255, 255, 255, 0.3);
+            color: white; text-align: center; font-size: 2.5rem; padding-bottom: 0.5rem;
+            font-family: 'Playfair Display', serif; transition: border-color 0.3s ease;
+        }
+        .setup-input:focus { outline: none; border-color: #f472b6; }
+        .setup-input::placeholder { color: rgba(255, 255, 255, 0.4); }
+        .setup-textarea { background: rgba(0,0,0,0.2); border: 1px solid rgba(255, 255, 255, 0.2); font-style: italic; }
+
+        /* Theatre Curtains */
+        .curtain {
+            position: fixed; top: 0; height: 100vh; width: 50vw;
+            background: #6e0e2b;
+            z-index: 100;
+            box-shadow: inset -10px 0 20px rgba(0,0,0,0.5);
+            will-change: width;
+        }
+        #curtain-left { left: 0; }
+        #curtain-right { right: 0; }
+
+        .stars-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none; /* Allows clicks to go through to elements behind it */
+            z-index: 1; /* Behind the text but inside the container */
+        }
+        .sonnet-container > *:not(canvas) {
+            position: relative;
+            z-index: 2; /* Ensure text is on top of the canvas */
+        }
+        
+    </style>
+</head>
+<body class="bg-black">
+    <canvas id="three-canvas"></canvas>
+    
+    <!-- Theatre Curtains --><div id="curtain-left" class="curtain"></div>
+    <div id="curtain-right" class="curtain"></div>
+
+    <!-- Audio Player --><audio id="background-music" src="https://archive.org/download/a-glimmer-of-hope/A%20Glimmer%20Of%20Hope.mp3" loop></audio>
+    <button id="music-toggle" class="fixed bottom-4 right-4 z-50 bg-white bg-opacity-20 backdrop-blur-md text-white rounded-full h-12 w-12 flex items-center justify-center shadow-lg hidden">
+        <svg id="music-on-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M19.07 4.93a10 10 0 0 1 0 14.14M15.54 8.46a5 5 0 0 1 0 7.07"></path></svg>
+        <svg id="music-off-icon" xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="hidden"><line x1="1" y1="1" x2="23" y2="23"></line><path d="M9 9v3a3 3 0 0 0 5.12 2.12M15 9.34V4a3 3 0 0 0-5.94-.6"></path><path d="M17 16.95A7 7 0 0 1 5 12v-2m14 0v2a7 7 0 0 1-.11 1.23"></path><line x1="12" y1="19" x2="12" y2="22"></line></svg>
+    </button>
+    
+    <div id="main-container" class="w-full">
+        <!-- Navigation --><nav id="navbar" class="fixed top-0 left-0 w-full p-4 z-50 opacity-0 -translate-y-16 transition-all duration-700 ease-out flex justify-center items-center space-x-2 md:space-x-6 bg-black bg-opacity-30 backdrop-blur-sm shadow-lg">
+            <button onclick="transitionToPage('prayer')" class="nav-button text-white hover:text-pink-300 transition-colors text-sm md:text-base">The Prayer</button>
+            <button onclick="transitionToPage('confession')" class="nav-button text-white hover:text-pink-300 transition-colors text-sm md:text-base">The Confession</button>
+            <button onclick="transitionToPage('sonnet')" class="nav-button text-white hover:text-pink-300 transition-colors text-sm md:text-base">The Sonnet</button>
+            <button onclick="transitionToPage('vow')" class="nav-button text-white hover:text-pink-300 transition-colors text-sm md:text-base">The Vow</button>
+            <button onclick="transitionToPage('question')" class="nav-button text-white hover:text-pink-300 transition-colors text-sm md:text-base">The Question</button>
+        </nav>
+
+        <!-- Setup Page --><section id="setup" class="page active p-6 w-full">
+            <div class="page-content">
+                 <div class="text-center max-w-4xl w-full">
+                    <h1 class="font-cinzel text-3xl md:text-5xl lg:text-6xl mb-4">The Poet's Inscription</h1>
+                    <p class="font-playfair italic text-lg md:text-xl mb-12">Before our play can start, the stage must be set with words of truth.</p>
+                    
+                    <div class="space-y-10 w-full">
+                        <div class="animate-fade-in">
+                            <label for="her-name-input" class="block text-xl md:text-2xl font-cinzel mb-4">Upon this scroll, inscribe thy beloved's name...</label>
+                            <input type="text" id="her-name-input" class="w-full max-w-md mx-auto setup-input text-3xl md:text-4xl" placeholder="KANUPRIYA">
+                        </div>
+                        
+                        <div class="animate-fade-in-delayed">
+                             <label class="block text-xl md:text-2xl font-cinzel mb-6">...and whisper to the muse the four truths of thy heart.</label>
+                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                <textarea id="reason-1-input" class="w-full p-4 rounded-md setup-textarea" rows="4" placeholder="Prithee, scribe of her smile, a light that doth outshine the jealous moon and turns the darkest night to day. What truth does this celestial brightness hold?"></textarea>
+                                <textarea id="reason-2-input" class="w-full p-4 rounded-md setup-textarea" rows="4" placeholder="Speak now of her spirit, a force as mighty as a tempest yet as gentle as a summer's breeze. What grand adventure does her soul proclaim?"></textarea>
+                                <textarea id="reason-3-input" class="w-full p-4 rounded-md setup-textarea" rows="4" placeholder="Describe her heart, a boundless realm of kindness where compassion blooms. What selfless virtue dost thou admire most within this sacred place?"></textarea>
+                                <textarea id="reason-4-input" class="w-full p-4 rounded-md setup-textarea" rows="4" placeholder="And what of thy shared pilgrimage? Tell of the journey made better by her presence, a path of joy and wonder. What moment defines this grand adventure?"></textarea>
+                             </div>
+                        </div>
+                    </div>
+
+                    <button id="save-and-begin-btn" class="mt-12 bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                        Seal the Inscription & Begin the Play
+                    </button>
+                </div>
+            </div>
+        </section>
+
+        <!-- Landing Page --><section id="landing" class="page text-center p-6">
+            <div class="page-content">
+                <h1 class="font-cinzel text-4xl sm:text-5xl md:text-7xl mb-4">A Play for My Love</h1>
+                <h2 id="her-name" class="font-playfair text-5xl sm:text-6xl md:text-8xl text-pink-300 mb-8 shimmer"></h2>
+                <p class="mb-10 text-lg md:text-xl max-w-2xl">The stage is set for a question of a lifetime. Let our play begin.</p>
+                <button id="start-btn" class="bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                    Raise the Curtain
+                </button>
+            </div>
+        </section>
+
+        <!-- Act I: The Prayer --><section id="prayer" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 class="font-cinzel text-3xl md:text-5xl lg:text-6xl mb-8 text-center">Act I: The Prayer</h1>
+                
+                <div class="sonnet-container p-6 md:p-8 rounded-lg shadow-lg text-white max-w-2xl w-full mb-12">
+                    <canvas class="stars-canvas"></canvas>
+                    <h4 class="font-playfair text-2xl md:text-3xl mb-4 text-center">That She Be Happy, Even If I Am Not</h4>
+                    <div class="text-base md:text-lg font-playfair italic leading-relaxed">
+                        O God, if thou must choose between our hearts,<br>
+                        Take mine, and let her keep her morning’s peace.<br><br>
+                        I have no need of joy that love imparts,<br>
+                        If hers may live and mine may find release.<br><br>
+                        Let every light that warmed her days remain,<br>
+                        Though mine be quenched in envy’s darkened flame;<br><br>
+                        Grant me the strength to bear her joy and pain,<br>
+                        And never curse the sky that spoke her name.<br><br>
+                        If angels write her fate upon the air,<br>
+                        Let not my trembling hand unmake their art;<br><br>
+                        I ask no crown, no mercy, only spare<br>
+                        The hurt that haunts the corners of her heart.<br><br>
+                        &nbsp;&nbsp;&nbsp;So keep her safe, though I be left undone—<br>
+                        &nbsp;&nbsp;&nbsp;My prayer begins and ends with only one.
+                    </div>
+                </div>
+                <button onclick="transitionToPage('confession')" class="mt-12 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                    Now, for my Confession...
+                </button>
+            </div>
+        </section>
+
+        <!-- Act II: The Confession --><section id="confession" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 class="font-cinzel text-3xl md:text-5xl lg:text-6xl mb-8 text-center">Act II: The Confession</h1>
+                 <div class="sonnet-container p-6 md:p-8 rounded-lg shadow-lg text-white max-w-2xl w-full">
+                    <canvas class="stars-canvas"></canvas>
+                    <h4 class="font-playfair text-2xl md:text-3xl mb-4 text-center">That I Have Loved Beyond My Measure</h4>
+                    <div class="text-base md:text-lg font-playfair italic leading-relaxed">
+                        I loved her not as saints are taught to love,<br>
+                        With tempered soul and steady, pious flame;<br><br>
+                        But as the sea devours the stars above,<br>
+                        And drowns their light to taste their secret name.<br><br>
+                        I envied even joy that she bestowed,<br>
+                        For every smile that wasn’t mine to claim;<br><br>
+                        I cursed the heavens for the gift they owed,<br>
+                        And blessed her still, while burning all the same.<br><br>
+                        No virtue shields me from this tender crime,<br>
+                        No faith absolves the envy I confess;<br><br>
+                        For loving her feels holy and malign—<br>
+                        A sin too pure for heaven to redress.<br><br>
+                        &nbsp;&nbsp;&nbsp;So mark me, God, and weigh me as you will—<br>
+                        &nbsp;&nbsp;&nbsp;I’d love her thus, though time itself stood still.
+                    </div>
+                </div>
+                <button onclick="transitionToPage('sonnet')" class="mt-12 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                    Hear now the sonnet born of this love...
+                </button>
+            </div>
+        </section>
+
+        <!-- Act III: The Sonnet --><section id="sonnet" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 class="font-cinzel text-3xl md:text-5xl lg:text-6xl mb-8">Act III: The Sonnet</h1>
+                <p class="text-lg max-w-2xl mb-8 text-center">Let my heart speak in verse, a confession born of love and awe.</p>
+                <div class="relative max-w-2xl w-full">
+                    <div id="sonnet-container" class="sonnet-container p-6 md:p-8 rounded-lg shadow-lg text-white">
+                        <canvas class="stars-canvas"></canvas>
+                        <h4 class="font-playfair text-2xl md:text-3xl mb-4">A Verse For Thee</h4>
+                        <div id="sonnet-output" class="text-base md:text-lg font-playfair italic leading-relaxed">
+        O cruel divine, whose hand in secret wove<br>
+        A soul too bright for mortal love to bear,<br><br>
+        Why grant her grace the heavens rise above,<br>
+        Then cast her down among such dust and air?<br><br>
+        Thou mad’st her heart of gold, yet gave her me—<br>
+        A fool who trembles where he should rejoice.<br><br>
+        What jest of thine decrees she smiles on thee,<br>
+        While I must guard her light with voiceless voice?<br><br>
+        If joy be coin, I beggars’ rags must wear,<br>
+        While she walks crowned in all thy cruel art;<br><br>
+        I love her so that envy turns to prayer,<br>
+        And prayer returns to ashes in my heart.<br><br>
+        &nbsp;&nbsp;&nbsp;If thou be just, unmake this jest of thine—<br>
+        &nbsp;&nbsp;&nbsp;Or teach her joy enough to pardon mine.
+                        </div>
+                    </div>
+                </div>
+                 <button onclick="transitionToPage('vow')" class="mt-12 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                    And now, my Vow...
+                </button>
+            </div>
+        </section>
+
+        <!-- Act IV: The Vow --><section id="vow" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 class="font-cinzel text-4xl md:text-6xl lg:text-7xl mb-8 text-center">Act IV: The Vow</h1>
+                <div class="sonnet-container p-6 md:p-8 rounded-lg shadow-lg text-white max-w-2xl w-full">
+                    <canvas class="stars-canvas"></canvas>
+                    <h4 class="font-playfair text-2xl md:text-3xl mb-4 text-center">That Her Light Shall Not Be Dimmed by Mine</h4>
+                    <div class="text-base md:text-lg font-playfair italic leading-relaxed">
+                        By all the stars that envy her serene,<br>
+                        I swear to guard the joy I cannot give;<br><br>
+                        Though I should fade from all that might have been,<br>
+                        Her laughter must, in spite of me, still live.<br><br>
+                        Let others boast of love that conquers fate—<br>
+                        I serve in silence, grateful for her grace;<br><br>
+                        If I must stand outside her garden gate,<br>
+                        Then I shall bloom unseen beyond that place.<br><br>
+                        No oath shall bind her more than freedom’s will,<br>
+                        No chain shall bear her name save memory’s art;<br><br>
+                        I’d rather break than teach her heart to still,<br>
+                        And rather lose her smile than win her heart.<br><br>
+                        &nbsp;&nbsp;&nbsp;Thus have I vowed, before both God and sin,<br>
+                        &nbsp;&nbsp;&nbsp;To keep her joy untouched by what’s within.
+                    </div>
+                </div>
+                <button onclick="transitionToPage('question')" class="mt-12 bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                    And now, for the final act...
+                </button>
+            </div>
+        </section>
+
+        <!-- Act V: The Big Question --><section id="question" class="page text-center p-6">
+            <div class="page-content">
+                <div class="relative sonnet-container p-6 md:p-8 rounded-lg shadow-lg text-white max-w-4xl w-full flex flex-col items-center">
+                    <canvas class="stars-canvas"></canvas>
+                    <h1 class="font-cinzel text-4xl md:text-6xl lg:text-7xl mb-8">Act V: The Grand Question</h1>
+                    <div id="question-reveal-1">
+                        <p class="text-lg md:text-xl mb-12 max-w-3xl">With this play of ours, only one final line remains to be written. The most important one of all.</p>
+                    </div>
+                    <h2 id="final-question" class="font-playfair text-4xl md:text-6xl lg:text-8xl my-8 leading-tight shimmer"></h2>
+                    <div id="buttons-container" class="flex flex-col sm:flex-row items-center justify-center gap-6 relative w-full max-w-lg h-48">
+                        <button id="yes-button" class="bg-green-500 hover:bg-green-600 text-white font-bold py-3 px-8 sm:py-4 sm:px-12 rounded-full text-xl md:text-2xl shadow-lg transform hover:scale-110 transition-transform duration-300 order-1 sm:order-1">Aye, a thousand times Aye!</button>
+                        <button id="ponder-button" class="bg-yellow-500 hover:bg-yellow-600 text-white font-bold py-2 px-6 rounded-full text-md md:text-lg shadow-lg transition-all duration-300 order-2 sm:order-2">Perchance, I must reflect</button>
+                        <button id="no-button" class="bg-red-500 hover:bg-red-600 text-white font-bold py-2 px-6 rounded-full text-md shadow-lg absolute order-3 sm:order-3">Nay</button>
+                    </div>
+                    <form id="proposal-form" action="https://formspree.io/f/mpwynryl" method="POST" class="hidden">
+                        <input type="hidden" name="answer" id="answer-input">
+                    </form>
+                </div>
+            </div>
+        </section>
+        
+        <!-- The Finale: "YES" Page --><section id="yes-page" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 id="celebration-text" class="font-cinzel text-5xl md:text-7xl lg:text-9xl text-yellow-300 shimmer">She Said YES!</h1>
+                <p class="text-xl md:text-3xl lg:text-4xl mt-6 font-playfair">Our forever starts now. Exeunt, to live happily ever after.</p>
+                <button id="epistle-btn" class="mt-12 bg-purple-500 hover:bg-purple-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300 opacity-0" onclick="transitionToPage('epistle')">
+                    A Letter For My Fiancée...
+                </button>
+            </div>
+        </section>
+
+        <!-- The Epistle --><section id="epistle" class="page p-6 w-full">
+            <div class="page-content">
+                <h1 class="font-cinzel text-4xl md:text-6xl lg:text-7xl mb-8 text-center">An Epistle to My Fiancée</h1>
+                <div class="bg-white bg-opacity-10 backdrop-blur-md p-6 md:p-8 rounded-lg shadow-lg max-w-3xl w-full">
+                    <p id="epistle-text" class="text-lg md:text-xl leading-relaxed text-left font-playfair italic">
+                        My Dearest SARA,<br><br>
+                        The play is done, the question has been asked, and our forever has just begun. There are a thousand things I want to say, a thousand futures I see with you.<br><br>
+                        This is but the first letter of a lifetime of them I intend to write. I see mornings filled with your laughter, evenings where we share our dreams under a blanket of stars, and a lifetime of adventures, big and small. I see us facing every storm and celebrating every triumph, always together. You are my greatest masterpiece, and our life together will be my magnum opus.<br><br>
+                        Our story starts now.
+                        <br><br>
+                        Forever yours,<br>
+                        DEEP
+                    </p>
+                </div>
+                
+                <form id="epistle-form" class="w-full max-w-3xl mt-12 text-center">
+                    <h2 class="font-cinzel text-2xl md:text-4xl mb-4">A Reply for Thy Fiancé...</h2>
+                    <textarea name="letter" class="w-full p-4 rounded-md setup-textarea bg-opacity-20 text-white" rows="6" placeholder="Pen thy heart's reply here..."></textarea>
+                    <button type="submit" class="mt-8 bg-pink-500 hover:bg-pink-600 text-white font-bold py-3 px-8 rounded-full text-lg shadow-lg transform hover:scale-105 transition-transform duration-300">
+                        Send My Letter & Begin Our Forever
+                    </button>
+                </form>
+            </div>
+        </section>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            // DOM Elements
+            const pages = document.querySelectorAll('.page');
+            const navBar = document.getElementById('navbar');
+            const startBtn = document.getElementById('start-btn');
+            const noButton = document.getElementById('no-button');
+            const yesButton = document.getElementById('yes-button');
+            const ponderButton = document.getElementById('ponder-button');
+            const herNameEls = document.querySelectorAll('#her-name');
+            const finalQuestionEl = document.getElementById('final-question');
+            const saveAndBeginBtn = document.getElementById('save-and-begin-btn');
+            const herNameInput = document.getElementById('her-name-input');
+            const curtainLeft = document.getElementById('curtain-left');
+            const curtainRight = document.getElementById('curtain-right');
+            const epistleTextEl = document.getElementById('epistle-text');
+            const form = document.getElementById('proposal-form');
+            const answerInput = document.getElementById('answer-input');
+            const epistleForm = document.getElementById('epistle-form');
+
+
+            // --- Three.js Infinite Starfield ---
+            let scene, camera, renderer, stars;
+            let mouseX = 0, mouseY = 0;
+            let starSpeed = 0.05;
+
+            function initThree() {
+                const canvas = document.getElementById('three-canvas');
+                scene = new THREE.Scene();
+                camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 1, 1000);
+                camera.position.z = 1;
+                
+                renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
+                renderer.setSize(window.innerWidth, window.innerHeight);
+                renderer.setClearColor(0x000000, 0);
+
+                const starGeo = new THREE.BufferGeometry();
+                const starVertices = [];
+                for(let i=0; i<10000; i++) {
+                    const x = (Math.random() - 0.5) * 2000;
+                    const y = (Math.random() - 0.5) * 2000;
+                    const z = (Math.random() - 0.5) * 2000;
+                    starVertices.push(x, y, z);
+                }
+                starGeo.setAttribute('position', new THREE.Float32BufferAttribute(starVertices, 3));
+                
+                const starMaterial = new THREE.PointsMaterial({ color: 0xffffff, size: 0.7 });
+                stars = new THREE.Points(starGeo, starMaterial);
+                scene.add(stars);
+
+                window.addEventListener('resize', onWindowResize, false);
+                document.addEventListener('mousemove', onMouseMove, false);
+                animate();
+            }
+            
+            function animate() {
+                stars.rotation.y += 0.0001;
+                stars.position.z += starSpeed;
+                if(stars.position.z > 1000) stars.position.z = -1000;
+                
+                camera.position.x += (mouseX * 0.01 - camera.position.x) * 0.02;
+                camera.position.y += (-mouseY * 0.01 - camera.position.y) * 0.02;
+                camera.lookAt(scene.position);
+                
+                renderer.render(scene, camera);
+                requestAnimationFrame(animate);
+            }
+            function onWindowResize() {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            function throttle(func, limit) {
+                let inThrottle;
+                return function() {
+                    const args = arguments;
+                    const context = this;
+                    if (!inThrottle) {
+                        func.apply(context, args);
+                        inThrottle = true;
+                        setTimeout(() => inThrottle = false, limit);
+                    }
+                }
+            }
+
+            const onMouseMove = throttle(function(event) {
+                mouseX = event.clientX - window.innerWidth / 2;
+                mouseY = event.clientY - window.innerHeight / 2;
+            }, 16);
+
+
+            // --- Curtain Animation ---
+            function openCurtains(callback) {
+                anime({ targets: [curtainLeft, curtainRight], width: '0%', easing: 'easeInOutExpo', duration: 1500, complete: callback });
+            }
+            function closeCurtains(callback) {
+                anime({ targets: [curtainLeft, curtainRight], width: '50%', easing: 'easeInOutExpo', duration: 1500, complete: callback });
+            }
+
+            // --- Music Toggle ---
+            const music = document.getElementById('background-music');
+            const musicToggle = document.getElementById('music-toggle');
+            music.volume = 0.3;
+            musicToggle.addEventListener('click', () => {
+                const musicOnIcon = document.getElementById('music-on-icon');
+                const musicOffIcon = document.getElementById('music-off-icon');
+                if (music.paused) {
+                    music.play().catch(e => console.error("Audio play failed:", e));
+                    musicOnIcon.classList.remove('hidden');
+                    musicOffIcon.classList.add('hidden');
+                } else {
+                    music.pause();
+                    musicOnIcon.classList.add('hidden');
+                    musicOffIcon.classList.remove('hidden');
+                }
+            });
+
+            // --- Blinking Stars Canvas Logic ---
+            let starAnimationId;
+            function initStarryCanvas() {
+                const activePage = document.querySelector('.page.active');
+                if (!activePage) return;
+                const canvas = activePage.querySelector('.stars-canvas');
+                const container = canvas ? canvas.parentElement : null;
+                if (!canvas || !container) return;
+                
+                const ctx = canvas.getContext('2d');
+                canvas.width = container.offsetWidth;
+                canvas.height = container.offsetHeight;
+
+                let stars = [];
+                for (let i = 0; i < 50; i++) {
+                    stars.push({
+                        x: Math.random() * canvas.width,
+                        y: Math.random() * canvas.height,
+                        radius: Math.random() * 1.5 + 0.5,
+                        alpha: 0,
+                        maxAlpha: Math.random() * 0.7 + 0.3,
+                        blinking: Math.random() > 0.5,
+                        blinkSpeed: Math.random() * 0.05
+                    });
+                }
+                
+                function drawStars() {
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    stars.forEach(star => {
+                        if (star.blinking) {
+                            star.alpha += star.blinkSpeed;
+                            if (star.alpha > star.maxAlpha || star.alpha < 0) { star.blinkSpeed *= -1; }
+                        } else {
+                            if (Math.random() > 0.995) { star.blinking = true; }
+                        }
+                        
+                        ctx.beginPath();
+                        ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                        ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                        ctx.shadowBlur = 5;
+                        ctx.shadowColor = 'white';
+                        ctx.fill();
+                    });
+                    starAnimationId = requestAnimationFrame(drawStars);
+                }
+                drawStars();
+            }
+
+            function stopStarryCanvas() {
+                if (starAnimationId) {
+                    cancelAnimationFrame(starAnimationId);
+                    starAnimationId = null;
+                }
+            }
+
+            // --- Page Navigation Logic ---
+            let isTransitioning = false;
+            window.transitionToPage = (pageId) => {
+                if (isTransitioning) return;
+                isTransitioning = true;
+                stopStarryCanvas();
+                closeCurtains(() => {
+                    showPage(pageId);
+                    const newPage = document.getElementById(pageId);
+                    if (newPage && newPage.querySelector('.stars-canvas')) {
+                        setTimeout(initStarryCanvas, 100);
+                    }
+                    openCurtains(() => isTransitioning = false);
+                });
+            };
+
+            function showPage(pageId) {
+                pages.forEach(page => {
+                    page.classList.remove('active');
+                });
+                if (pageId !== 'none') {
+                    const newPage = document.getElementById(pageId);
+                    if (newPage) {
+                        newPage.classList.add('active');
+                    }
+                }
+            }
+
+            // --- Final Curtain Call ---
+            window.finalCurtainCall = () => {
+                closeCurtains(() => {
+                    anime({
+                        targets: 'body', opacity: 0, duration: 1000, easing: 'easeOutExpo',
+                        complete: () => {
+                           document.body.innerHTML = `<div class="w-screen h-screen flex items-center justify-center bg-black text-white font-cinzel text-4xl p-4 text-center">Our Forever Begins.</div>`;
+                           anime({ targets: 'body', opacity: 1, duration: 1000 });
+                        }
+                    });
+                });
+            };
+
+            // --- Setup Logic ---
+            saveAndBeginBtn.addEventListener('click', () => {
+                const herName = herNameInput.value.trim() || "SARA";
+                herNameEls.forEach(el => el.textContent = herName);
+                finalQuestionEl.textContent = `${herName}, Wilt Thou Be Mine?`;
+                epistleTextEl.innerHTML = epistleTextEl.innerHTML.replace('SARA', herName);
+                
+                closeCurtains(() => {
+                     showPage('landing');
+                     musicToggle.classList.remove('hidden');
+                     openCurtains();
+                });
+            });
+            
+            startBtn.addEventListener('click', () => {
+                transitionToPage('prayer');
+                navBar.classList.remove('opacity-0', '-translate-y-16');
+                if (music.paused) { musicToggle.click(); }
+            });
+            
+            // --- Form Submission ---
+            function submitAnswer(answer) {
+                answerInput.value = answer;
+                fetch(form.action, {
+                    method: form.method,
+                    body: new FormData(form),
+                    headers: { 'Accept': 'application/json' }
+                }).catch(error => console.error('Form submission error:', error));
+            }
+
+            epistleForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(epistleForm);
+                fetch("https://formspree.io/f/mpwynryl", {
+                    method: 'POST',
+                    body: formData,
+                    headers: { 'Accept': 'application/json' }
+                }).finally(() => {
+                    finalCurtainCall();
+                });
+            });
+
+
+            // --- No/Yes/Ponder Buttons ---
+            let noButtonTexts = ["Nay", "Art thou sure?", "Pray, reconsider!", "Fie!", "It shrinks!"];
+            noButton.addEventListener('mouseover', () => {
+                const container = document.getElementById('buttons-container');
+                noButton.style.left = `${Math.random() * (container.offsetWidth - noButton.offsetWidth)}px`;
+                noButton.style.top = `${Math.random() * (container.offsetHeight - noButton.offsetHeight)}px`;
+                noButton.innerText = noButtonTexts[Math.floor(Math.random() * noButtonTexts.length)];
+            });
+
+             noButton.addEventListener('click', () => {
+                submitAnswer(noButton.innerText);
+            });
+
+            ponderButton.addEventListener('click', () => {
+                submitAnswer('Perchance, I must reflect');
+                anime({
+                    targets: ponderButton, opacity: 0, translateY: 20, duration: 500, easing: 'easeInOutQuad',
+                    complete: () => { ponderButton.style.display = 'none'; }
+                });
+                anime({ targets: yesButton, scale: [1.1, 1.15], direction: 'alternate', duration: 700, loop: 2 });
+            });
+
+            yesButton.addEventListener('click', () => {
+                submitAnswer('Aye, a thousand times Aye!');
+                navBar.style.display = 'none';
+                starSpeed = 5; // Supernova effect
+                anime({
+                    targets: stars.material.color, r: 10, g: 10, b: 10, duration: 500, easing: 'linear',
+                    complete: () => {
+                        transitionToPage('yes-page');
+                        starSpeed = 0;
+                        scene.visible = false;
+                        
+                        const epistleBtn = document.getElementById('epistle-btn');
+                        anime({ targets: epistleBtn, opacity: 1, delay: 2000, duration: 1500 });
+
+                        const duration = 15 * 1000, animationEnd = Date.now() + duration;
+                        (function frame() {
+                            confetti({ particleCount: 7, angle: 60, spread: 55, origin: { x: 0 } });
+                            confetti({ particleCount: 7, angle: 120, spread: 55, origin: { x: 1 } });
+                            if (Date.now() < animationEnd) requestAnimationFrame(frame);
+                        }());
+                    }
+                });
+            });
+
+            // --- Initial Load ---
+            initThree();
+            openCurtains();
+        });
+    </script>
+</body>
+</html>
+
